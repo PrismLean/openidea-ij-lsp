@@ -528,9 +528,9 @@ mod tests {
     fn parses_a_trial_licence() {
         let raw = "\
 License: licensed
-Source: trial (Valid), licensed to Trial User, valid through 2026-12-29 (28 days left), id VYSMGYR5OUO8TUA
+Source: trial (Valid), licensed to Trial User, valid through 2026-12-29 (28 days left), id TRIAL-0000-0000
 Account: not signed in
-Store: /root/.config/JetBrains/IntelliJServer/intellij-server.key
+Store: /home/user/.config/JetBrains/IntelliJServer/intellij-server.key
 ";
         let state = LicenseState::parse(raw);
         assert!(state.licensed);

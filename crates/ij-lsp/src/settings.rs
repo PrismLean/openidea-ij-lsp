@@ -358,12 +358,12 @@ mod tests {
         let settings = Settings::default();
         let proxy = crate::openidea::Proxy {
             mode: crate::openidea::Mode::Manual,
-            host: "10.25.1.3".into(),
+            host: "192.0.2.10".into(),
             port: 7890,
             ..Default::default()
         };
         let options = settings.jvm_options_with(&proxy);
-        assert!(options.contains(&"-Dhttp.proxyHost=10.25.1.3".to_owned()));
+        assert!(options.contains(&"-Dhttp.proxyHost=192.0.2.10".to_owned()));
         assert!(options.contains(&"-Dhttps.proxyPort=7890".to_owned()));
     }
 

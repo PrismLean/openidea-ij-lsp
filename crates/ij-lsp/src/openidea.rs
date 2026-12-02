@@ -264,7 +264,7 @@ mod tests {
     fn a_manual_proxy_becomes_the_same_options_the_ide_would_pass() {
         let text = r#"
 [proxy]
-host = "10.25.1.3"
+host = "192.0.2.10"
 mode = "manual"
 port = 7890
 "#;
@@ -273,9 +273,9 @@ port = 7890
         assert_eq!(
             proxy.jvm_args(),
             [
-                "-Dhttp.proxyHost=10.25.1.3",
+                "-Dhttp.proxyHost=192.0.2.10",
                 "-Dhttp.proxyPort=7890",
-                "-Dhttps.proxyHost=10.25.1.3",
+                "-Dhttps.proxyHost=192.0.2.10",
                 "-Dhttps.proxyPort=7890",
                 "-Dhttp.nonProxyHosts=localhost|127.0.0.1",
             ]
