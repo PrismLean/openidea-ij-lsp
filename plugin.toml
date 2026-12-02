@@ -1,0 +1,124 @@
+id = "intellij-lsp"
+name = "IntelliJ LSP"
+version = "0.4.0"
+description = "用 JetBrains 官方的 intellij-server 接管 OpenIDEA 的 Java 和 Kotlin：补全、跳转、重命名、诊断都走同一套 IntelliJ 引擎，Java 与 Kotlin 双向可达，多个窗口共用一个服务端和一份索引。插件负责把中转程序放到项目所在的那台机器上、启动它，并把它的状态与设置画成 IDE 里的一个窗口。"
+authors = ["Prismlean"]
+license = "Apache-2.0"
+change-notes = "0.4.0：激活补全为三种方式（JetBrains 账号、激活码、许可证服务器），面板里分别有入口；许可证服务器的地址会被记住，以后每次启动自动申领。代理不再由本插件自己猜，改成直接读 IDE 的「HTTP 代理」设置——手动、自动、直连三种模式都跟随，密码也从 IDE 的凭据存储取。"
+categories = ["languages", "tools"]
+icon = "icon.svg"
+engines.openidea = "^1.19"
+wasm = "dist/plugin.wasm"
+activation = ["on-startup-finished", "on-view:panel"]
+
+# The two shells are optional on purpose: neither exists on both platforms, and a
+# required capability that cannot be found pins the whole plugin at "waiting for
+# your permission". Both should still be ticked: a remote project runs this plugin
+# on the Linux server, and the desktop's grant list is what gets forwarded there.
+# Ticking `process:bash` on a Windows box that has no bash is harmless — the grant
+# is recorded without a pin and only becomes useful once it lands on Linux.
+[capabilities]
+required = [
+  "storage",
+  "net:127.0.0.1",
+  "fs.read:~/.openidea-ij-lsp",
+  "fs.write:~/.openidea-ij-lsp",
+]
+optional = [
+  "process:bash",
+  "process:cmd",
+]
+
+[capabilities.reasons]
+"process:bash" = "在 Linux 和 macOS 上把中转程序设为可执行、把它从窗口的进程组里脱离出去启动、以及读出它打印的状态。远程项目的插件跑在服务器（Linux）上，所以这一项即使你本机是 Windows 也请勾上——授权会随插件一起同步到服务器。"
+"process:cmd" = "同样的三件事在 Windows 上由 cmd 完成；Linux 上根本不会被调用。本地 Windows 开发需要它，远程开发不需要。"
+"storage" = "记住用户主目录，避免每次启动都重新探测。"
+"net:127.0.0.1" = "向本机的 ij-lsp 控制面询问状态、设置与许可。只连回环地址，流量不出本机。"
+"fs.read:~/.openidea-ij-lsp" = "读取中转程序自身，判断是否需要更新、是否已经部署。"
+"fs.write:~/.openidea-ij-lsp" = "把中转程序写到这台机器上。这是插件唯一写入的位置，服务端、语言定义与索引都由中转程序自己管理。"
+
+[contributes.settings]
+schema = "settings.schema.json"
+title = "IntelliJ LSP"
+
+[[contributes.commands]]
+id = "ij-lsp.setup"
+title = "IntelliJ LSP: 配置并启用"
+category = "IntelliJ LSP"
+
+[[contributes.commands]]
+id = "ij-lsp.status"
+title = "IntelliJ LSP: 状态"
+category = "IntelliJ LSP"
+
+[[contributes.commands]]
+id = "ij-lsp.panel"
+title = "IntelliJ LSP: 打开面板"
+category = "IntelliJ LSP"
+
+[[contributes.commands]]
+id = "ij-lsp.license"
+title = "IntelliJ LSP: 许可"
+category = "IntelliJ LSP"
+
+[[contributes.commands]]
+id = "ij-lsp.license-login"
+title = "IntelliJ LSP: 登录 JetBrains 账号"
+category = "IntelliJ LSP"
+
+[[contributes.commands]]
+id = "ij-lsp.restart"
+title = "IntelliJ LSP: 重启服务端"
+category = "IntelliJ LSP"
+
+[[contributes.commands]]
+id = "ij-lsp.clear-index"
+title = "IntelliJ LSP: 清理索引缓存"
+category = "IntelliJ LSP"
+
+[[contributes.commands]]
+id = "ij-lsp.restore"
+title = "IntelliJ LSP: 恢复内置服务端"
+category = "IntelliJ LSP"
+
+[[contributes.commands]]
+id = "ij-lsp.settings"
+title = "IntelliJ LSP: 插件设置"
+category = "IntelliJ LSP"
+
+[[contributes.menus]]
+menu = "tools"
+command = "ij-lsp.setup"
+
+[[contributes.menus]]
+menu = "tools"
+command = "ij-lsp.panel"
+
+[[contributes.menus]]
+menu = "tools"
+command = "ij-lsp.status"
+
+[[contributes.menus]]
+menu = "tools"
+command = "ij-lsp.license"
+
+[[contributes.menus]]
+menu = "tools"
+command = "ij-lsp.restart"
+
+[[contributes.menus]]
+menu = "tools"
+command = "ij-lsp.clear-index"
+
+[[contributes.menus]]
+menu = "tools"
+command = "ij-lsp.restore"
+
+# The whole interface lives here. The daemon behind it only speaks JSON — this
+# window is what turns that into something a person can read and click.
+[[contributes.views]]
+id = "panel"
+title = "IntelliJ LSP"
+icon = "icon.svg"
+location = "right"
+

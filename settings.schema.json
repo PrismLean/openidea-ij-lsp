@@ -1,0 +1,10 @@
+{
+  "properties": {
+    "ijLsp.autoStart": {
+      "type": "boolean",
+      "default": true,
+      "title": "按需启动控制面",
+      "description": "看「状态」时顺手把 ij-lsp 的控制面拉起来，让面板和设置随时可用。IDE 启动时不再自动拉：那一步跑在服务器自己的运行时线程上，任何网络请求都会把整个 openidea-server 打死，所以只能延后到第一次用到。关掉之后只有「配置并启用」「打开设置页面」这类明确命令才会启动它。"
+    }
+  }
+}

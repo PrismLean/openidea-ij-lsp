@@ -1,0 +1,36 @@
+[package]
+name = "openidea-plugin-ij-lsp"
+version = "0.4.0"
+edition = "2024"
+publish = false
+
+# A plugin builds on its own (target wasm32-wasip2), outside any IDE workspace.
+# The vendored SDK carries its own `[workspace]`; keep it out of this one.
+#
+# `crates/ij-lsp` is the native proxy and is deliberately not a default member:
+# `cargo build --target wasm32-wasip2` must build the plugin only, and plain
+# `cargo build` must build the proxy only.
+[workspace]
+members = ["crates/ij-lsp"]
+default-members = ["."]
+exclude = ["vendor/openidea-plugin"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+openidea-plugin = { path = "vendor/openidea-plugin" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# The manifest test parses `plugin.toml` the way the host does; the plugin
+# itself never reads TOML, so this is a dev-only dependency.
+[dev-dependencies]
+toml = "1.2.3"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+codegen-units = 1
+panic = "abort"

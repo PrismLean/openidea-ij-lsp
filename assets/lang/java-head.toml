@@ -1,0 +1,30 @@
+id = "java"
+name = "Java"
+extensions = ["java"]
+line-comment = "//"
+block-comment = ["/*", "*/"]
+indent = { tab-size = 4, insert-spaces = true }
+ui-mode = "Java"
+tree-sitter = "java"
+scratch-template = '''
+class Scratch {
+    public static void main(String[] args) {
+        $END$
+    }
+}
+'''
+
+# Rainbow brackets › angle: editor syntax nodes whose `<` `>` pair up (never comparisons).
+[rainbow-brackets]
+angle = ["TypeArguments", "TypeParameters"]
+
+# Microsoft java-debug runs inside jdtls as a bundle (`initializationOptions.bundles`,
+# added when installed); sessions start with `vscode.java.startDebugSession` and the
+# client connects to the returned port (`debugServer`).
+[debugger]
+adapter = "java-debug"
+command = "com.microsoft.java.debug.plugin.jar"
+transport = "tcp"
+install-hint = "Install Microsoft java-debug (Settings › Languages & Frameworks › Language Servers › Java Debugger)"
+# Its lazy values are toString() of objects whose class overrides it.
+resolve-lazy-variables = true

@@ -1,0 +1,4 @@
+[debugger]
+adapter = "kotlin-debug-adapter"
+command = "kotlin-debug-adapter"
+install-hint = "Install Kotlin Debug Adapter in Settings › Languages & Frameworks › Language Servers"

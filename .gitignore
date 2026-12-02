@@ -1,0 +1,12 @@
+# 构建产物。`bash scripts/build.sh` 会重新生成它们，并且它会先编出
+# assets/bin/ 里的两份原生程序再编 wasm（插件用 include_bytes! 收编）。
+/target/
+/dist/
+/assets/bin/
+/assets/ij-lsp
+
+# 编辑器与系统噪声
+.idea/
+.vscode/
+*.swp
+.DS_Store

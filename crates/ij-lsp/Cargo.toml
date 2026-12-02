@@ -1,0 +1,19 @@
+[package]
+name = "ij-lsp"
+version = "0.4.0"
+edition = "2024"
+publish = false
+description = "stdio <-> TCP proxy for intellij-server that registers jar:// virtual documents"
+
+[[bin]]
+name = "ij-lsp"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+toml = "1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

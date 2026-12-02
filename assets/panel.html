@@ -1,0 +1,297 @@
+<!doctype html>
+<meta charset="utf-8">
+<!--
+  The whole screen for this plugin. It runs in the IDE's sandboxed frame: no
+  network, no IDE API — only `openidea.postMessage` out and `openidea.onMessage`
+  in. The plugin answers by asking the ij-lsp daemon over loopback HTTP and
+  posting the result back, which keeps this page free of tokens, ports and
+  platform differences.
+-->
+<style>
+  :root {
+    color: var(--openidea-fg, #1f2328);
+    background: transparent;
+    font: var(--openidea-font-size, 13px) / 1.55 var(--openidea-font-ui, system-ui, sans-serif);
+  }
+  body { margin: 0; padding: 10px 12px 16px; max-width: 640px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin: 16px 0 6px;
+       color: var(--openidea-fg-muted, #656d76); font-weight: 600; }
+  h2:first-of-type { margin-top: 4px; }
+  .row { display: flex; align-items: baseline; gap: 8px; padding: 2px 0; }
+  .row .k { color: var(--openidea-fg-muted, #656d76); min-width: 92px; flex: none; }
+  .row .v { color: var(--openidea-fg-strong, #1f2328); word-break: break-all; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none;
+         background: var(--openidea-fg-muted, #8b949e); }
+  .dot.ok { background: var(--openidea-success, #1a7f37); }
+  .dot.warn { background: var(--openidea-warning, #9a6700); }
+  .dot.bad { background: var(--openidea-danger, #cf222e); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  button {
+    font: inherit; padding: 4px 10px; border-radius: 4px; cursor: pointer;
+    color: var(--openidea-fg, #1f2328); background: var(--openidea-bg-elevated, #f6f8fa);
+    border: 1px solid var(--openidea-border, #d0d7de);
+  }
+  button:hover:not(:disabled) { background: var(--openidea-bg-hover, #eaeef2); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--openidea-accent, #0969da); border-color: var(--openidea-accent, #0969da);
+                   color: var(--openidea-fg-on-accent, #ffffff); }
+  form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px 14px; }
+  label { display: flex; flex-direction: column; gap: 3px; font-size: 12px;
+          color: var(--openidea-fg-muted, #656d76); }
+  label.wide { grid-column: 1 / -1; }
+  label.check { flex-direction: row; align-items: center; gap: 6px; color: var(--openidea-fg, #1f2328); }
+  input, select {
+    font: inherit; padding: 3px 6px; border-radius: 4px; min-width: 0;
+    color: var(--openidea-fg, #1f2328); background: var(--openidea-bg-input, #ffffff);
+    border: 1px solid var(--openidea-border, #d0d7de);
+  }
+  input[type="checkbox"] { width: auto; }
+  .ways { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .way { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center;
+         padding: 8px 10px; border-radius: 5px;
+         border: 1px solid var(--openidea-border, #d0d7de);
+         background: var(--openidea-bg-elevated, #f6f8fa); }
+  .way-name { font-weight: 600; color: var(--openidea-fg-strong, #1f2328); }
+  .way-hint { grid-column: 1 / -1; font-size: 12px; color: var(--openidea-fg-muted, #656d76); }
+  .way-form { display: flex; gap: 6px; align-items: center; }
+  #log {
+    margin-top: 10px; padding: 8px; border-radius: 4px; white-space: pre-wrap;
+    font: 12px/1.5 var(--openidea-font-mono, ui-monospace, monospace);
+    background: var(--openidea-bg-input, #f6f8fa); border: 1px solid var(--openidea-border, #d0d7de);
+    max-height: 220px; overflow: auto; display: none;
+  }
+  #log.show { display: block; }
+  #log.error { border-color: var(--openidea-danger, #cf222e); color: var(--openidea-danger, #cf222e); }
+  .hint { color: var(--openidea-fg-muted, #656d76); font-size: 12px; margin-top: 6px; }
+</style>
+
+<h2>服务端</h2>
+<div class="row"><span class="dot" id="srv-dot"></span><span class="v" id="srv-line">读取中…</span></div>
+<div class="row"><span class="k">地址</span><span class="v" id="srv-addr">—</span></div>
+<div class="row"><span class="k">索引与定义</span><span class="v" id="srv-lang">—</span></div>
+<div class="row"><span class="k">安装目录</span><span class="v" id="srv-app">—</span></div>
+
+<h2>许可</h2>
+<div class="row"><span class="k">状态</span><span class="v" id="lic-line">读取中…</span></div>
+<div class="row"><span class="k">代理</span><span class="v" id="proxy-line">—</span></div>
+<div class="hint">代理取自 IDE 的「设置 › 外观与行为 › 系统设置 › HTTP 代理」，这里不另存一份。</div>
+
+<div class="ways">
+  <div class="way">
+    <span class="way-name">JetBrains 账号</span>
+    <span class="way-hint">弹一个终端，在里面打开链接并把一次性 code 粘回去。</span>
+    <button data-act="login">登录</button>
+  </div>
+  <div class="way">
+    <span class="way-name">激活码</span>
+    <span class="way-hint">离线可用，从 account.jetbrains.com/licenses 复制。</span>
+    <span class="way-form">
+      <input name="activationCode" placeholder="XXXX-XXXX-…" autocomplete="off">
+      <button data-act="activate-code">激活</button>
+    </span>
+  </div>
+  <div class="way">
+    <span class="way-name">许可证服务器</span>
+    <span class="way-hint">浮动许可：每次启动都要向它申领，地址会被记住。</span>
+    <span class="way-form">
+      <input name="licenseServer" placeholder="https://license.example.com">
+      <button data-act="activate-server">连上</button>
+    </span>
+  </div>
+  <div class="way">
+    <span class="way-name">试用</span>
+    <span class="way-hint">匿名 30 天，每个大版本一次；不需要账号。</span>
+    <button data-act="trial">重新开始试用</button>
+  </div>
+</div>
+
+<h2>操作</h2>
+<div class="buttons">
+  <button class="primary" data-act="setup">配置并启用</button>
+  <button data-act="restart">重启服务端</button>
+  <button data-act="clear-index">清理索引</button>
+  <button data-act="restore">恢复内置</button>
+  <button data-act="reload">刷新</button>
+</div>
+<div class="hint">「配置并启用」会把中转程序放到这台机器上、写 Java/Kotlin 语言定义并启动服务端；改完设置后要点它才会重启。</div>
+
+<h2>设置</h2>
+<form id="settings">
+  <label>堆上限<input name="maxHeap" placeholder="4g"></label>
+  <label>空闲退出<input name="idleTimeout" placeholder="30m"></label>
+  <label>服务端口<input name="port" type="number" min="1024" max="65535"></label>
+  <label>控制端口<input name="controlPort" type="number" min="1024" max="65535"></label>
+  <label>区域
+    <select name="region">
+      <option value="apac">apac</option>
+      <option value="americas">americas</option>
+      <option value="europe">europe</option>
+      <option value="china">china</option>
+      <option value="africa">africa</option>
+      <option value="middle_east">middle_east</option>
+      <option value="oceania">oceania</option>
+    </select>
+  </label>
+  <label>数据共享
+    <select name="dataSharing">
+      <option value="none">none</option>
+      <option value="anonymous">anonymous</option>
+      <option value="test">test</option>
+      <option value="full">full</option>
+    </select>
+  </label>
+  <label>Java 主目录<input name="javaHome" placeholder="留空则用 JAVA_HOME"></label>
+  <label class="wide">额外 JVM 参数<input name="extraJvmOptions" placeholder="-Dkey=value，空格分隔"></label>
+  <label class="check"><input type="checkbox" name="java">接管 Java</label>
+  <label class="check"><input type="checkbox" name="kotlin">接管 Kotlin</label>
+  <label class="check"><input type="checkbox" name="kmpImport">导入 KMP 源集</label>
+  <label class="check"><input type="checkbox" name="gradleOffline">Gradle 离线</label>
+  <label class="check"><input type="checkbox" name="downloadSources">下载依赖源码</label>
+  <label class="check"><input type="checkbox" name="autoTrial">自动开始试用</label>
+  <div class="buttons" style="grid-column:1/-1;margin-top:2px">
+    <button class="primary" data-act="save" type="button">保存设置</button>
+  </div>
+</form>
+
+<pre id="log"></pre>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const settingsForm = $('settings');
+  const log = $('log');
+  let busy = false;
+
+  const post = (value) => openidea.postMessage(JSON.stringify(value));
+
+  function showLog(text, isError) {
+    if (!text) { log.className = ''; return; }
+    log.textContent = text;
+    log.className = 'show' + (isError ? ' error' : '');
+  }
+
+  function setBusy(on, text) {
+    busy = on;
+    document.querySelectorAll('button[data-act]').forEach((b) => { b.disabled = on; });
+    if (on) { showLog(text || '处理中…', false); }
+  }
+
+  function fillStatus(status) {
+    const server = status.server || {};
+    const dot = $('srv-dot');
+    if (!server.present) {
+      dot.className = 'dot bad';
+      $('srv-line').textContent = '还没安装';
+    } else if (server.running) {
+      dot.className = 'dot ok';
+      $('srv-line').textContent = '运行中 · 版本 ' + (server.version || '?') + (server.pid ? ' · pid ' + server.pid : '');
+    } else {
+      dot.className = 'dot warn';
+      $('srv-line').textContent = '已安装但没在运行 · 版本 ' + (server.version || '?');
+    }
+    $('srv-addr').textContent = server.address || '—';
+    const langs = (status.languages || []).map((l) => {
+      const how = l.kind === 'generated' ? '已接管' : (l.kind === 'foreign' ? '手写定义' : '没有定义');
+      return l.name + ' ' + how;
+    });
+    $('srv-lang').textContent = langs.length ? langs.join('，') : '—';
+    $('srv-app').textContent = status.app || '—';
+
+    const licence = status.license || {};
+    $('lic-line').textContent = licence.headline || (licence.read ? '未知' : '读取不到');
+    if (licence.needsActivation) { $('lic-line').textContent += '（未激活）'; }
+    // The proxy is the IDE's, not ours: show which one is in effect so a licence
+    // that cannot reach JetBrains is explained rather than guessed at.
+    $('proxy-line').textContent = status.proxyRoute || '—';
+
+    showLog((status.notes || []).join('\n'), false);
+  }
+
+  function fillSettings(value) {
+    for (const [key, raw] of Object.entries(value || {})) {
+      const field = settingsForm.elements[key];
+      if (!field) { continue; }
+      if (field.type === 'checkbox') {
+        field.checked = !!raw;
+      } else if (key === 'extraJvmOptions' && Array.isArray(raw)) {
+        field.value = raw.join(' ');
+      } else {
+        field.value = raw;
+      }
+    }
+  }
+
+  function readSettings() {
+    const value = {};
+    for (const field of settingsForm.elements) {
+      if (!field.name) { continue; }
+      if (field.type === 'checkbox') {
+        value[field.name] = field.checked;
+      } else if (field.name === 'port' || field.name === 'controlPort') {
+        const n = Number(field.value);
+        if (Number.isFinite(n) && n > 0) { value[field.name] = n; }
+      } else if (field.name === 'extraJvmOptions') {
+        value[field.name] = field.value.split(/\s+/).filter(Boolean);
+      } else {
+        value[field.name] = field.value;
+      }
+    }
+    return value;
+  }
+
+  openidea.onMessage((text) => {
+    let message;
+    try { message = JSON.parse(text); } catch (error) { return; }
+    if (message.type === 'state') {
+      setBusy(false);
+      fillStatus(message.status || {});
+      if (message.settings) { fillSettings(message.settings); }
+    } else if (message.type === 'busy') {
+      setBusy(true, message.text);
+    } else if (message.type === 'waiting') {
+      // The daemon is still binding its port. The plugin answers at once instead
+      // of blocking (a view call has a 5-second budget), so we ask again shortly.
+      setBusy(true, message.text);
+      retry();
+    } else if (message.type === 'done') {
+      setBusy(false);
+      showLog(message.text, false);
+      post({ type: 'load' });
+    } else if (message.type === 'error') {
+      setBusy(false);
+      showLog(message.text, true);
+    }
+  });
+
+  let retries = 0;
+  function retry() {
+    if (retries++ > 20) {
+      setBusy(false);
+      showLog('控制面一直没起来，看看 ' + '安装目录下的 control.out', true);
+      return;
+    }
+    setTimeout(() => post({ type: 'load' }), 600);
+  }
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-act]');
+    if (!button || busy) { return; }
+    const act = button.dataset.act;
+    if (act === 'reload') { post({ type: 'load' }); return; }
+    if (act === 'save') { post({ type: 'save', settings: readSettings() }); return; }
+    // The two typed ways to activate: `activate` takes `code` (a licence key or
+    // an activation code) and `server` (a floating licence server) apart,
+    // because only the second has to be remembered for every later start.
+    if (act === 'activate-code' || act === 'activate-server') {
+      const field = act === 'activate-code' ? 'activationCode' : 'licenseServer';
+      const value = (settingsForm.elements[field].value || '').trim();
+      if (!value) { showLog(act === 'activate-code' ? '先填入激活码。' : '先填入许可证服务器地址。', true); return; }
+      post({ type: 'action', name: act, value });
+      return;
+    }
+    post({ type: 'action', name: act });
+  });
+
+  post({ type: 'load' });
+})();
+</script>

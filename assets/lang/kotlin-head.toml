@@ -1,0 +1,13 @@
+id = "kotlin"
+name = "Kotlin"
+extensions = ["kt", "kts"]
+line-comment = "//"
+block-comment = ["/*", "*/"]
+indent = { tab-size = 4, insert-spaces = true }
+ui-mode = "Kotlin"
+tree-sitter = "kotlin"
+scratch-template = '''
+fun main() {
+    $END$
+}
+'''
