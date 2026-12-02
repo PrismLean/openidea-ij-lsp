@@ -133,3 +133,11 @@ scripts/package.sh    # 拼出 dist/intellij-lsp/
 - **`workspace/textDocumentContent` 请求前绝不能补 didOpen**，否则 server 不再生成反编译骨架。
 - **测 definition 坐标要对在标识符上**。`@` 本身不是可解析引用；算错一列就得到空数组，
   然后误判成「能力没生效」——这个错栽过四次。
+
+## 许可
+
+本仓库以 Apache-2.0 发布，见 `LICENSE`。
+
+`vendor/openidea-plugin/` 是 OpenIDEA 官方插件 SDK 的副本（同样是 Apache-2.0），
+按原样 vendored 进来是为了让 `cargo build` 在离线机器上也能跑；它不属于本项目的
+改动范围，升级时整体替换即可。
